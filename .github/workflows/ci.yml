@@ -1,0 +1,78 @@
+name: CI
+on:
+  push:
+    branches: [main]
+  pull_request:
+    types: [opened, synchronize, reopened]
+  schedule:
+    - cron: '0 2 * * 1'
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+jobs:
+  lint-and-test:
+    if: ${{ !startsWith(github.head_ref || '', 'release-please--') }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npm run lint
+      - run: npm run format:check
+      - run: npm run check
+      - run: npm run test:coverage
+      - run: npm run build:all
+      - uses: actions/upload-artifact@v4
+        with:
+          name: extension-package
+          path: dist/*-*.zip
+          retention-days: 30
+  e2e-tests:
+    needs: lint-and-test
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npm run build:all
+      - run: npx playwright install --with-deps chromium firefox msedge
+      - run: xvfb-run --auto-servernum timeout 300 npm run test:e2e
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: playwright-report
+          path: playwright-report/
+          retention-days: 30
+  unit:
+    if: ${{ always() && !cancelled() && !startsWith(github.head_ref || '', 'release-please--') }}
+    needs: lint-and-test
+    runs-on: ubuntu-latest
+    steps:
+      - name: Require the unit checks to pass
+        env:
+          RESULT: ${{ needs.lint-and-test.result }}
+        run: test "$RESULT" = success
+  browser:
+    if: ${{ always() && !cancelled() && !startsWith(github.head_ref || '', 'release-please--') }}
+    needs: e2e-tests
+    runs-on: ubuntu-latest
+    steps:
+      - name: Require the browser checks to pass
+        env:
+          RESULT: ${{ needs.e2e-tests.result }}
+        run: test "$RESULT" = success

@@ -1,0 +1,4 @@
+- Summary of the problem and the resulting behaviour:
+- Change type: [ ] Fix [ ] Feature [ ] Documentation [ ] Maintenance
+- Checks run:
+- Confirmation: [ ] Checks passed [ ] Documentation updated when needed [ ] Change stays in scope
