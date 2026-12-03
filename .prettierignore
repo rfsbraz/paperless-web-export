@@ -1,0 +1,11 @@
+node_modules/
+dist/
+work/
+coverage/
+playwright-report/
+test-results/
+package-lock.json
+# Release Please writes compact JSON and a changelog with *;
+# Prettier would then fail CI on main after each release.
+.release-please-manifest.json
+CHANGELOG.md
